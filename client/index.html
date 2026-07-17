@@ -22,9 +22,7 @@
   <h1>Real Time Virtual Try On</h1>
 
   <div class="row">
-    <input id="wsUrl" type="text" value="wss://sheikhmuhammadanasasif--fluxrt-stream-fluxrtserver-web.modal.run/stream" />
-    <button id="connectBtn">Connect</button>
-    <span id="status">disconnected</span>
+    <span id="status">connecting...</span>
   </div>
 
   <div class="row">
@@ -55,8 +53,7 @@
   </div>
 
 <script>
-const wsUrlInput = document.getElementById("wsUrl");
-const connectBtn = document.getElementById("connectBtn");
+const WS_URL = "wss://sheikhmuhammadanasasif--fluxrt-stream-fluxrtserver-web.modal.run/stream";
 const statusEl = document.getElementById("status");
 const promptInput = document.getElementById("promptInput");
 const sendPromptBtn = document.getElementById("sendPromptBtn");
@@ -103,12 +100,8 @@ function sendFrame() {
 }
 
 function connect() {
-  const url = wsUrlInput.value.trim();
-  if (!url) {
-    alert("Paste the deployed wss:// URL first.");
-    return;
-  }
-  ws = new WebSocket(url);
+  setStatus("connecting...");
+  ws = new WebSocket(WS_URL);
   ws.binaryType = "arraybuffer";
 
   ws.onopen = () => {
@@ -117,8 +110,10 @@ function connect() {
   };
 
   ws.onclose = () => {
-    setStatus("disconnected");
+    setStatus("disconnected — retrying in 5s");
     if (sendLoopHandle) clearInterval(sendLoopHandle);
+    waitingForResponse = false;
+    setTimeout(connect, 5000);
   };
 
   ws.onerror = () => {
@@ -146,8 +141,6 @@ function connect() {
     img.src = URL.createObjectURL(blob);
   };
 }
-
-connectBtn.addEventListener("click", connect);
 
 sendPromptBtn.addEventListener("click", () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -191,9 +184,11 @@ clearRefBtn.addEventListener("click", () => {
   refPreview.style.display = "none";
 });
 
-startWebcam().catch((err) => {
-  setStatus("webcam error: " + err.message, "error");
-});
+startWebcam()
+  .then(connect)
+  .catch((err) => {
+    setStatus("webcam error: " + err.message, "error");
+  });
 </script>
 </body>
 </html>
